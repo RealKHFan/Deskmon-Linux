@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Deskmon for Linux - uninstaller
+#   uninstall.sh        removes the launcher, menu entry and KDE rule; keeps game builds and your save
+#   uninstall.sh --all  removes everything in ~/Games/deskmon, INCLUDING YOUR SAVE
+set -euo pipefail
+DEST="$HOME/Games/deskmon"
+
+pkill -f deskmon.exe 2>/dev/null || true
+rm -f "$HOME/.local/share/applications/deskmon.desktop" "$HOME/.config/autostart/deskmon.desktop"
+
+# remove the KDE window rule from the active rules list
+if command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null; then
+  rules=$(kreadconfig6 --file kwinrulesrc --group General --key rules)
+  if [[ ",$rules," == *",deskmon-strip,"* ]]; then
+    rules=$(tr ',' '\n' <<<"$rules" | grep -vx 'deskmon-strip' | paste -sd, - || true)
+    kwriteconfig6 --file kwinrulesrc --group General --key rules "$rules"
+    kwriteconfig6 --file kwinrulesrc --group General --key count "$(tr ',' '\n' <<<"$rules" | grep -c . || true)"
+    dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+    echo "KDE window rule removed."
+  fi
+fi
+
+if [[ "${1:-}" == "--all" ]]; then
+  rm -rf "$DEST"
+  echo "Removed $DEST completely (including your save)."
+else
+  rm -f "$DEST"/deskmon.sh "$DEST"/deskmon-linux-patch.py "$DEST"/deskmon-window-rule.sh "$DEST"/uninstall.sh
+  echo "Launcher removed. Game builds, settings and your save are still in $DEST"
+  echo "Run with --all to remove those too."
+fi
