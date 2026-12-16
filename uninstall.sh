@@ -5,8 +5,10 @@
 set -euo pipefail
 DEST="$HOME/Games/deskmon"
 
-pkill -f deskmon.exe 2>/dev/null || true
-rm -f "$HOME/.local/share/applications/deskmon.desktop" "$HOME/.config/autostart/deskmon.desktop"
+touch "$DEST/.stop" 2>/dev/null || true   # keeps a running launcher from restarting it
+pkill -f 'deskmon\.exe' 2>/dev/null || true
+rm -f "$HOME/.local/share/applications/deskmon.desktop" "$HOME/.local/share/applications/deskmon-close.desktop" \
+      "$HOME/.config/autostart/deskmon.desktop"
 
 # remove the KDE window rule from the active rules list
 if command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null; then
@@ -24,7 +26,8 @@ if [[ "${1:-}" == "--all" ]]; then
   rm -rf "$DEST"
   echo "Removed $DEST completely (including your save)."
 else
-  rm -f "$DEST"/deskmon.sh "$DEST"/deskmon-linux-patch.py "$DEST"/deskmon-window-rule.sh "$DEST"/uninstall.sh
+  rm -f "$DEST"/deskmon.sh "$DEST"/deskmon-linux-patch.py "$DEST"/deskmon-monitors.py \
+        "$DEST"/deskmon-window-rule.sh "$DEST"/uninstall.sh
   echo "Launcher removed. Game builds, settings and your save are still in $DEST"
   echo "Run with --all to remove those too."
 fi
