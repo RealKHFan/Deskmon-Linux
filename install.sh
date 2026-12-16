@@ -17,7 +17,7 @@ if ! command -v python3 >/dev/null; then
 fi
 
 mkdir -p "$DEST"
-for f in deskmon.sh deskmon-linux-patch.py deskmon-window-rule.sh uninstall.sh; do
+for f in deskmon.sh deskmon-linux-patch.py deskmon-monitors.py deskmon-window-rule.sh uninstall.sh; do
   install -m 755 "$SRC/$f" "$DEST/$f"
 done
 echo "Scripts installed to $DEST"
@@ -25,62 +25,56 @@ echo "Scripts installed to $DEST"
 # ---- settings (only asked the first time) ----
 if [[ -f "$CONF" ]]; then
   echo "Keeping your existing settings ($CONF)"
+  if ! grep -q MONITOR_NAME "$CONF"; then
+    echo "Tip: add MONITOR_NAME (see the README) so Deskmon always finds its monitor."
+  fi
 else
-  W=1024; H=600; MON=2
+  W=1024; H=600; MON=2; NAME=""
   if [[ -t 0 ]]; then
-    detected=""
-    if command -v kscreen-doctor >/dev/null; then
-      mons=$(kscreen-doctor -j 2>/dev/null | python3 -c '
-import json, sys
-for o in json.load(sys.stdin).get("outputs", []):
-    if not o.get("enabled", True) or not o.get("connected", True):
-        continue
-    w, h = o["size"]["width"], o["size"]["height"]
-    if o.get("rotation", 1) in (2, 8):
-        w, h = h, w
-    print(o["name"], w, h, 1 if o.get("priority") == 1 else 0)' 2>/dev/null || true)
-      if [[ -n "$mons" ]]; then
-        echo
-        echo "Your monitors:"
-        while read -r n w h p; do
-          echo "  $n  ${w}x${h}$([[ $p == 1 ]] && echo '  (primary)')"
-        done <<<"$mons"
-        read -rp "Which monitor should Deskmon live on? (name, e.g. DP-2): " pick
-        line=$(awk -v n="$pick" '$1==n' <<<"$mons")
-        if [[ -n "$line" ]]; then
-          read -r _ W H p <<<"$line"
-          [[ $p == 1 ]] && MON=1
-          detected=1
-        else
-          echo "Monitor '$pick' not found, asking manually."
-        fi
+    if list=$(python3 -I "$DEST/deskmon-monitors.py" 2>/dev/null) && [[ -n "$list" ]]; then
+      echo
+      echo "Your monitors (number = how Proton counts them right now):"
+      sed 's/^/  /' <<<"$list"
+      read -rp "Which monitor should Deskmon live on? (name, e.g. DP-2): " pick
+      if num=$(python3 -I "$DEST/deskmon-monitors.py" --index "$pick" 2>/dev/null); then
+        NAME="$pick"; MON="$num"
+        read -r W H < <(python3 -I "$DEST/deskmon-monitors.py" --size "$pick")
+      else
+        echo "Monitor '$pick' not found, asking manually."
       fi
     fi
-    if [[ -z "$detected" ]]; then
+    if [[ -z "$NAME" ]]; then
       read -rp "Width of that monitor in pixels [$W]: " x;  [[ $x =~ ^[0-9]+$ ]] && W=$x
       read -rp "Height of that monitor in pixels [$H]: " x; [[ $x =~ ^[0-9]+$ ]] && H=$x
+      echo "Proton numbers monitors like Windows: your primary monitor is 1, the others 2, 3, ..."
+      read -rp "Monitor number for Deskmon [$MON] (you can test others later): " x
+      [[ $x =~ ^[0-9]+$ ]] && MON=$x
     fi
-    echo
-    echo "Proton numbers monitors like Windows: your primary monitor is 1, the others 2, 3, ..."
-    read -rp "Monitor number for Deskmon [$MON] (you can test others later): " x
-    [[ $x =~ ^[0-9]+$ ]] && MON=$x
   else
     echo "No terminal input, using defaults (edit $CONF later)."
   fi
 
   cat > "$CONF" <<CONF_EOF
 # Deskmon settings. Only change the value after ":-"
-# Example: for monitor 3 change  MONITOR="\${MONITOR:-2}"  into  MONITOR="\${MONITOR:-3}"
+# Example: to use monitor DP-1 change  MONITOR_NAME="\${MONITOR_NAME:-DP-2}"  into  MONITOR_NAME="\${MONITOR_NAME:-DP-1}"
 
 # Resolution of the monitor Deskmon lives on
 WIN_W="\${WIN_W:-$W}"
 WIN_H="\${WIN_H:-$H}"
 
-# Monitor number (Windows numbering): primary = 1, then 2, 3, ...
+# Monitor name, as ~/Games/deskmon/deskmon.sh --monitors shows it. Deskmon looks up
+# its number by this name on every start, because the numbers can change.
+MONITOR_NAME="\${MONITOR_NAME:-$NAME}"
+
+# Monitor number (Windows numbering: primary = 1, then 2, 3, ...).
+# Only used when MONITOR_NAME is empty or that monitor isn't connected.
 MONITOR="\${MONITOR:-$MON}"
 
 # colorkey = see-through background, solid = black background (fallback)
 MODE="\${MODE:-colorkey}"
+
+# 1 = start Deskmon again by itself when it crashes, 0 = don't
+AUTO_RESTART="\${AUTO_RESTART:-1}"
 CONF_EOF
   echo "Settings saved to $CONF"
 fi
@@ -97,8 +91,18 @@ Terminal=false
 Type=Application
 Categories=Game;
 DESK_EOF
+cat > "$APPS/deskmon-close.desktop" <<DESK_EOF
+[Desktop Entry]
+Name=Close Deskmon
+Comment=Close Deskmon right away (for when it is stuck)
+Exec=$DEST/deskmon.sh --stop
+Icon=process-stop
+Terminal=false
+Type=Application
+Categories=Game;
+DESK_EOF
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
-echo "App menu entry created (search for 'Deskmon')."
+echo "App menu entries created (search for 'Deskmon' and 'Close Deskmon')."
 
 if [[ -t 0 ]]; then
   read -rp "Start Deskmon automatically when you log in? [y/N]: " x

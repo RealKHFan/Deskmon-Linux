@@ -50,13 +50,13 @@ It installs everything to `~/Games/deskmon` and adds **Deskmon** to your app men
 
 You should see `Installing new build: ...` and then `deskmon patch: applied (colorkey mode).` The first start takes a minute while Proton sets itself up. Lines like `WARNING: radv is not a conformant Vulkan implementation` are harmless.
 
-**Wrong monitor?** Close the game (`pkill -f deskmon.exe`) and try another number:
+**Wrong monitor?** Close the game (`~/Games/deskmon/deskmon.sh --stop`) and list your monitors:
 
 ```bash
-MONITOR=3 ~/Games/deskmon/deskmon.sh
+~/Games/deskmon/deskmon.sh --monitors
 ```
 
-When you've found the right number, put it into `~/Games/deskmon/settings.conf` (see [Settings](#settings)).
+Put the name of the right monitor into `MONITOR_NAME` in `~/Games/deskmon/settings.conf` (see [Settings](#settings)).
 
 ### 4. Keep it above other windows (KDE Plasma 6 only)
 
@@ -69,19 +69,25 @@ When you've found the right number, put it into `~/Games/deskmon/settings.conf` 
 
 This creates a KDE window rule, so Deskmon stays above other windows and is hidden from the taskbar and Alt+Tab. You only need to do this once.
 
-From now on you can start Deskmon from your app menu. You can also right-click it there and choose **Pin to Task Manager** or **Add to Desktop**. To close it, use the **QUIT** button in the game's settings (the gear icon), or run `pkill -f deskmon.exe`.
+From now on you can start Deskmon from your app menu. You can also right-click it there and choose **Pin to Task Manager** or **Add to Desktop**. To close it, use the **QUIT** button in the game's settings (the gear icon). If it ever gets stuck, use **Close Deskmon** in your app menu, which stops it right away.
+
+If Deskmon crashes, for example because its monitor was switched off and on again, the launcher starts it again by itself after a few seconds, once the monitor is back.
 
 ---
 
 ## Settings
 
-Your settings are in `~/Games/deskmon/settings.conf`. Only change the value after `:-`. For example, to use monitor 3, change `MONITOR="${MONITOR:-2}"` into `MONITOR="${MONITOR:-3}"`.
+Your settings are in `~/Games/deskmon/settings.conf`. Only change the value after `:-`. For example, to use monitor DP-1, change `MONITOR_NAME="${MONITOR_NAME:-DP-2}"` into `MONITOR_NAME="${MONITOR_NAME:-DP-1}"`.
 
 | Setting | Meaning |
 |---|---|
 | `WIN_W` / `WIN_H` | Resolution of the monitor Deskmon lives on |
-| `MONITOR` | Monitor number (Windows numbering: primary = 1, then 2, 3, ...) |
+| `MONITOR_NAME` | Name of the monitor Deskmon lives on, as `deskmon.sh --monitors` shows it |
+| `MONITOR` | Monitor number (Windows numbering: primary = 1, then 2, 3, ...). Only used when `MONITOR_NAME` is empty or that monitor isn't connected. |
 | `MODE` | `colorkey` gives a see-through background. `solid` gives a black background, as a fallback. |
+| `AUTO_RESTART` | `1` starts Deskmon again by itself when it crashes, `0` doesn't. It gives up after 3 crashes within 2 minutes. |
+
+Why a name and not a number: Proton numbers monitors like Windows does, with the primary monitor first and the others in the order the display server lists them. That order can change while the computer runs, for example when a monitor is switched off and on again, so a fixed number can suddenly point at another monitor. The launcher looks up the number by name on every start.
 
 Any setting can also be given for a single start, for example `MODE=solid ~/Games/deskmon/deskmon.sh`.
 
@@ -93,7 +99,7 @@ If a new version prints `code doesn't look as expected, NOT patching`, the devel
 
 ## Updating these scripts
 
-Download the new version of this repository and run `bash install.sh` again. Your settings are kept.
+Close Deskmon first, then download the new version of this repository and run `bash install.sh` again. Your settings are kept.
 
 ## Moving your save from Windows
 
@@ -122,7 +128,8 @@ The patch finds these spots by their code pattern, not by fixed position, so it 
 | File | Purpose |
 |---|---|
 | `install.sh` | Installs the scripts, creates your settings, app menu entry, and optional autostart |
-| `deskmon.sh` | Launcher: installs the newest build from Downloads, patches it, starts it with Proton |
+| `deskmon.sh` | Launcher: installs the newest build from Downloads, patches it, starts it with Proton and restarts it after a crash. `--monitors` lists monitors, `--stop` closes Deskmon |
+| `deskmon-monitors.py` | Lists monitors in the order Proton numbers them, so the launcher can find yours by name |
 | `deskmon-linux-patch.py` | The patch for the game's window code |
 | `deskmon-window-rule.sh` | KDE Plasma 6: keeps Deskmon on top and out of the taskbar |
 | `uninstall.sh` | Removes everything again |
@@ -134,7 +141,8 @@ The patch finds these spots by their code pattern, not by fixed position, so it 
 | The terminal seems frozen after starting | That's normal: the terminal stays busy while the game runs. |
 | `No Proton found` | Install Proton Experimental in Steam (Library, then Tools). If Steam or Proton is somewhere unusual, start it as `STEAM_DIR=/path/to/Steam ~/Games/deskmon/deskmon.sh` or `PROTON=/path/to/proton ~/Games/deskmon/deskmon.sh`. |
 | `No deskmon build installed` | Put the Deskmon zip from itch.io into your Downloads folder. |
-| The game opens on the wrong monitor | Try another number: `MONITOR=2`, `MONITOR=3`, and so on. |
+| The game opens on the wrong monitor | Run `~/Games/deskmon/deskmon.sh --monitors` and check that `MONITOR_NAME` in `settings.conf` matches the right name. |
+| `Deskmon is already running.` | It's already open, or a launcher is still waiting for its monitor. Use **Close Deskmon** first. |
 | The window is invisible or glitchy | Set `MODE` to `solid` in `settings.conf`. |
 | Mons are hidden behind a taskbar | That monitor has its own panel. Remove it or set it to auto-hide. |
 | Parts of a Pokémon look like holes | Pure black pixels become see-through in colorkey mode. That's the trade-off of this method. |
