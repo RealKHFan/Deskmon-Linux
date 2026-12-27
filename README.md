@@ -33,11 +33,11 @@ bash install.sh
 
 The installer asks three things:
 
-1. **Which monitor Deskmon should live on.** On KDE it lists your monitors by name and resolution; elsewhere it asks for the resolution.
-2. **The monitor number.** Proton numbers monitors like Windows does: your primary monitor is `1`, the others are `2`, `3`, and so on. If you're not sure, keep the suggestion; you can test other numbers in step 3.
+1. **Which monitor Deskmon should live on.** It lists your monitors with their name, resolution and the number Proton gives them, and you pick one by name, e.g. `DP-2`. If it can't list them, it asks for the resolution and the monitor number instead (your primary monitor is `1`, the others `2`, `3`, and so on).
+2. **Where to keep the save backups.** The default is `~/Games/deskmon/backups`; a folder on another drive is safest. See [Save backups](#save-backups).
 3. **Whether Deskmon should start automatically** when you log in.
 
-It installs everything to `~/Games/deskmon` and adds **Deskmon** to your app menu.
+It installs everything to `~/Games/deskmon` and adds **Deskmon** and **Close Deskmon** to your app menu.
 
 ### 3. Download Deskmon and start it
 
@@ -86,6 +86,9 @@ Your settings are in `~/Games/deskmon/settings.conf`. Only change the value afte
 | `MONITOR` | Monitor number (Windows numbering: primary = 1, then 2, 3, ...). Only used when `MONITOR_NAME` is empty or that monitor isn't connected. |
 | `MODE` | `colorkey` gives a see-through background. `solid` gives a black background, as a fallback. |
 | `AUTO_RESTART` | `1` starts Deskmon again by itself when it crashes, `0` doesn't. It gives up after 3 crashes within 2 minutes. |
+| `BACKUPS` | `1` backs up your save on the first start of each day, `0` doesn't. See [Save backups](#save-backups). |
+| `BACKUP_DIR` | Folder for the backups. Default: `~/Games/deskmon/backups`. Another drive is safest. |
+| `BACKUP_MOUNT` | If set, no backup is made while this drive isn't mounted, e.g. `/var/mnt/Data`. The installer fills it in when you pick a folder outside your home. |
 
 Why a name and not a number: Proton numbers monitors like Windows does, with the primary monitor first and the others in the order the display server lists them. That order can change while the computer runs, for example when a monitor is switched off and on again, so a fixed number can suddenly point at another monitor. The launcher looks up the number by name on every start.
 
@@ -100,6 +103,36 @@ If a new version prints `code doesn't look as expected, NOT patching`, the devel
 ## Updating these scripts
 
 Close Deskmon first, then download the new version of this repository and run `bash install.sh` again. Your settings are kept.
+
+## Save backups
+
+The first time you start Deskmon each day, the launcher backs up your save (the whole save folder plus `settings.conf`) before the game opens. Days on which you don't play get no backup.
+
+The backups go into four folders in `BACKUP_DIR`, and each keeps its **7 newest**, deleting the oldest:
+
+| Folder | Holds |
+|---|---|
+| `daily` | The first start of each day you play |
+| `weekly` | The first start of each week (Monday to Sunday) |
+| `monthly` | The first start of each month |
+| `yearly` | The first start of each year |
+
+The backups are incremental: a file that hasn't changed since the last backup isn't copied again but hard-linked, so it takes no extra space. Every backup folder still holds the full save. On a drive without hard links (such as exFAT), each backup is a plain full copy instead.
+
+To keep good backups safe, no backup is made if `save.json` is missing or the backup drive isn't mounted. If the save can't be read (for example while the game is writing it), the script waits and tries again. A failed backup shows a notification and doesn't stop the game from starting.
+
+```bash
+python3 ~/Games/deskmon/deskmon-backup.py --list    # show the backups
+python3 ~/Games/deskmon/deskmon-backup.py --force   # replace today's daily backup with a fresh one
+```
+
+**To restore**, close Deskmon, then copy the save folder out of the backup you want. Replace the folder name with your backup:
+
+```bash
+cp -a ~/Games/deskmon/backups/daily/2026-12-27/save/. ~/Games/deskmon/prefix/pfx/drive_c/users/steamuser/AppData/LocalLow/creaturesaint/deskmon/
+```
+
+Always copy files out of a backup and never edit them inside it. Unchanged files are shared between backups, so an edit would change them in the other backups too.
 
 ## Moving your save from Windows
 
@@ -130,6 +163,7 @@ The patch finds these spots by their code pattern, not by fixed position, so it 
 | `install.sh` | Installs the scripts, creates your settings, app menu entry, and optional autostart |
 | `deskmon.sh` | Launcher: installs the newest build from Downloads, patches it, starts it with Proton and restarts it after a crash. `--monitors` lists monitors, `--stop` closes Deskmon |
 | `deskmon-monitors.py` | Lists monitors in the order Proton numbers them, so the launcher can find yours by name |
+| `deskmon-backup.py` | The daily, weekly, monthly and yearly save backups |
 | `deskmon-linux-patch.py` | The patch for the game's window code |
 | `deskmon-window-rule.sh` | KDE Plasma 6: keeps Deskmon on top and out of the taskbar |
 | `uninstall.sh` | Removes everything again |
@@ -160,13 +194,13 @@ The patch finds these spots by their code pattern, not by fixed position, so it 
 ~/Games/deskmon/uninstall.sh
 ```
 
-This removes the launcher, the app menu entry, autostart, and the KDE rule. Your game builds and save are kept.
+This removes the launcher, the app menu entry, autostart, and the KDE rule. Your game builds, save and backups are kept.
 
 ```bash
 ~/Games/deskmon/uninstall.sh --all
 ```
 
-This removes **everything**, including your save.
+This removes **everything** in `~/Games/deskmon`, including your save and the backups if they're stored there. Backups in a `BACKUP_DIR` elsewhere are kept.
 
 ## Credits
 

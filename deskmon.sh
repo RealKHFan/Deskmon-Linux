@@ -2,6 +2,7 @@
 # Deskmon launcher for Linux (Proton)
 # - installs the newest deskmon zip/folder from your Downloads folder
 # - patches it for Linux (deskmon-linux-patch.py)
+# - backs up your save before the game starts (deskmon-backup.py, first start of each day)
 # - starts it with Proton on the chosen monitor, and restarts it if it crashes
 #
 #   deskmon.sh             start Deskmon
@@ -19,6 +20,7 @@ MONITOR_NAME="${MONITOR_NAME:-}"  # monitor name, e.g. DP-2 (see --monitors); wi
 MONITOR="${MONITOR:-2}"     # Windows-style monitor number: primary = 1, then 2, 3, ...
 MODE="${MODE:-colorkey}"    # colorkey = see-through background, solid = black background
 AUTO_RESTART="${AUTO_RESTART:-1}"  # 1 = start Deskmon again when it crashes
+BACKUPS="${BACKUPS:-1}"     # 1 = back up the save on the first start of each day (where: BACKUP_DIR)
 DOWNLOADS="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")"
 KEEP_BUILDS=3
 
@@ -128,7 +130,12 @@ fi
 # 5) Patch for Linux (safe to run every time)
 python3 "$BASE/deskmon-linux-patch.py" "$BASE/current/deskmon_Data/Managed/Assembly-CSharp.dll" "$MODE" || true
 
-# 6) Launch borderless-fullscreen on the chosen monitor
+# 6) Back up the save before playing (first start of each day)
+if [[ "$BACKUPS" == 1 && -f "$BASE/deskmon-backup.py" ]]; then
+  python3 -I "$BASE/deskmon-backup.py" 9>&- || echo "Backup failed, starting Deskmon anyway." >&2
+fi
+
+# 7) Launch borderless-fullscreen on the chosen monitor
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="$STEAM"
 export STEAM_COMPAT_DATA_PATH="$PREFIX"
 export SteamGameId=deskmon
