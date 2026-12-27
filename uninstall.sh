@@ -2,6 +2,7 @@
 # Deskmon for Linux - uninstaller
 #   uninstall.sh        removes the launcher, menu entry and KDE rule; keeps game builds and your save
 #   uninstall.sh --all  removes everything in ~/Games/deskmon, INCLUDING YOUR SAVE
+#                       (and backups, if BACKUP_DIR is inside it; backups elsewhere are kept)
 set -euo pipefail
 DEST="$HOME/Games/deskmon"
 
@@ -24,10 +25,10 @@ fi
 
 if [[ "${1:-}" == "--all" ]]; then
   rm -rf "$DEST"
-  echo "Removed $DEST completely (including your save)."
+  echo "Removed $DEST completely (including your save and any backups inside it)."
 else
-  rm -f "$DEST"/deskmon.sh "$DEST"/deskmon-linux-patch.py "$DEST"/deskmon-monitors.py \
+  rm -f "$DEST"/deskmon.sh "$DEST"/deskmon-linux-patch.py "$DEST"/deskmon-monitors.py "$DEST"/deskmon-backup.py \
         "$DEST"/deskmon-window-rule.sh "$DEST"/uninstall.sh
-  echo "Launcher removed. Game builds, settings and your save are still in $DEST"
+  echo "Launcher removed. Game builds, settings, your save and its backups are still there."
   echo "Run with --all to remove those too."
 fi

@@ -17,7 +17,7 @@ if ! command -v python3 >/dev/null; then
 fi
 
 mkdir -p "$DEST"
-for f in deskmon.sh deskmon-linux-patch.py deskmon-monitors.py deskmon-window-rule.sh uninstall.sh; do
+for f in deskmon.sh deskmon-linux-patch.py deskmon-monitors.py deskmon-backup.py deskmon-window-rule.sh uninstall.sh; do
   install -m 755 "$SRC/$f" "$DEST/$f"
 done
 echo "Scripts installed to $DEST"
@@ -28,8 +28,12 @@ if [[ -f "$CONF" ]]; then
   if ! grep -q MONITOR_NAME "$CONF"; then
     echo "Tip: add MONITOR_NAME (see the README) so Deskmon always finds its monitor."
   fi
+  if ! grep -q BACKUP_DIR "$CONF"; then
+    echo "Save backups go to $DEST/backups. To use another drive, add BACKUP_DIR (see the README)."
+  fi
 else
   W=1024; H=600; MON=2; NAME=""
+  BDIR="$HOME/Games/deskmon/backups"; BMOUNT=""
   if [[ -t 0 ]]; then
     if list=$(python3 -I "$DEST/deskmon-monitors.py" 2>/dev/null) && [[ -n "$list" ]]; then
       echo
@@ -49,6 +53,18 @@ else
       echo "Proton numbers monitors like Windows: your primary monitor is 1, the others 2, 3, ..."
       read -rp "Monitor number for Deskmon [$MON] (you can test others later): " x
       [[ $x =~ ^[0-9]+$ ]] && MON=$x
+    fi
+    echo
+    echo "Your save gets backed up on the first start of each day. Another drive is safest."
+    read -rp "Folder for the backups [$BDIR]: " x
+    if [[ -n "$x" ]]; then BDIR="${x/#\~/$HOME}"; fi
+    if [[ "$BDIR" != "$HOME"/* ]]; then
+      # remember the drive, so no backup is written while it isn't mounted
+      BMOUNT=$(python3 -c 'import os, sys
+p = os.path.abspath(sys.argv[1])
+while not os.path.exists(p): p = os.path.dirname(p)
+while not os.path.ismount(p): p = os.path.dirname(p)
+print("" if p == "/" else p)' "$BDIR")
     fi
   else
     echo "No terminal input, using defaults (edit $CONF later)."
@@ -75,6 +91,13 @@ MODE="\${MODE:-colorkey}"
 
 # 1 = start Deskmon again by itself when it crashes, 0 = don't
 AUTO_RESTART="\${AUTO_RESTART:-1}"
+
+# Save backups on the first start of each day: 1 = on, 0 = off
+BACKUPS="\${BACKUPS:-1}"
+# Folder for the backups (another drive is safest)
+BACKUP_DIR="\${BACKUP_DIR:-$BDIR}"
+# No backup is made while this drive isn't mounted (empty = no check)
+BACKUP_MOUNT="\${BACKUP_MOUNT:-$BMOUNT}"
 CONF_EOF
   echo "Settings saved to $CONF"
 fi
@@ -122,4 +145,6 @@ Done! Next steps:
   3. KDE Plasma only: while Deskmon runs, run
        ~/Games/deskmon/deskmon-window-rule.sh
      and click the Deskmon window (keeps it on top, hides it from the taskbar).
+
+Your save is backed up on the first start of each day (settings.conf: BACKUP_DIR).
 DONE
